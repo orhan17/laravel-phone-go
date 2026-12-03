@@ -242,6 +242,10 @@ An unknown default country stops the application from starting.
 - **Helpers:** the `phone()` helper is `phone.Parse` with the format methods, plus the `phone` view function. `notEquals` is `!number.Equals(other)`, and `equals` with text is `EqualsString`.
 - **Not ported:** `Macroable` (Go has no macros) and PHP serialization (numbers travel as JSON in E.164).
 
+## Contributing
+
+Contributions are welcome, from bug reports to the features of the Laravel package that aren't ported yet. If you use the package and miss something, open an issue or send a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run the checks.
+
 ## License
 
 MIT. See [LICENSE.md](LICENSE.md).
