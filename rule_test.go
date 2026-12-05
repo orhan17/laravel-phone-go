@@ -75,12 +75,16 @@ func TestRuleWithCountryField(t *testing.T) {
 		{"custom field by pointer", phone.Rule{}.CountryField(new(string)).CountryField("some_country"), number("012345678", "some_country", "BE"), true},
 		{"custom over implicit", phone.Rule{}.CountryField("some_country"), number("012345678", "phone_country", "NL", "some_country", "BE"), true},
 		{"custom over implicit, wrong", phone.Rule{}.CountryField("some_country"), number("012345678", "phone_country", "BE", "some_country", "NL"), false},
-		{"field and countries", phone.Rule{}.Country("NL"), number("012345678", "phone_country", "BE"), true},
+		// With countries of its own, the rule takes the field's country only
+		// when it is one of them.
+		{"field outside the countries", phone.Rule{}.Country("NL"), number("012345678", "phone_country", "BE"), false},
+		{"field among the countries", phone.Rule{}.Country("NL", "BE"), number("012345678", "phone_country", "BE"), true},
 		{"countries and field", phone.Rule{}.Country("BE"), number("012345678", "phone_country", "NL"), true},
 		// 0470 12 34 56 has a possible length in BE and NL but is a mobile
 		// number only in BE, so the field's country must be tried first.
-		{"field before countries", phone.Rule{}.Lenient().Mobile().Country("NL"), number("0470123456", "phone_country", "BE"), true},
-		{"custom field and countries", phone.Rule{}.Country("NL").CountryField("some_country"), number("012345678", "some_country", "BE"), true},
+		{"field before countries", phone.Rule{}.Lenient().Mobile().Country("NL", "BE"), number("0470123456", "phone_country", "BE"), true},
+		{"custom field and countries", phone.Rule{}.Country("NL", "BE").CountryField("some_country"), number("012345678", "some_country", "BE"), true},
+		{"custom field outside the countries", phone.Rule{}.Country("NL").CountryField("some_country"), number("012345678", "some_country", "BE"), false},
 		{"hijacking the type", phone.Rule{}.Type(phone.FixedLine).Country("BE"), number("0470123456", "phone_country", "mobile"), false},
 		{"unknown country in the field", phone.Rule{}, number("+3212345678", "phone_country", "XX"), false},
 	})

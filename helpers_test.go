@@ -100,6 +100,7 @@ var views = fstest.MapFS{
 	"show.html": {Data: []byte(`{{phone .Number}}|{{phone .Number "national"}}|{{phone .Pointer "INTERNATIONAL"}}|{{phone .Text "BE" "rfc3966"}}|{{phone .Typo}}|{{phone .Raw "e164"}}|{{phone .BadRaw "NL"}}|{{phone .Nil}}|{{phone .Zero}}`)},
 	"bad.html":  {Data: []byte(`{{phone .Number "nowhere"}}`)},
 	"odd.html":  {Data: []byte(`{{phone 42}}`)},
+	"raw.html":  {Data: []byte(`{{phone .Pointer "e164"}}|{{phone .Nil}}`)},
 }
 
 func laraveltestEnv(name, value string) laraveltest.Option {
@@ -200,6 +201,12 @@ func newAppWith(t testing.TB, pkg *phone.Phone, with ...laraveltest.Option) *tes
 					return web.View("bad", map[string]any{"Number": number})
 				})
 				route.Get("/odd", func(*web.Request) *web.Response { return web.View("odd", nil) })
+				route.Get("/show-raw", func(*web.Request) *web.Response {
+					return web.View("raw", map[string]any{
+						"Pointer": &phone.RawNumber{Number: "0470 12 34 56", Country: "BE"},
+						"Nil":     (*phone.RawNumber)(nil),
+					})
+				})
 			},
 		},
 	}, with...)

@@ -349,7 +349,7 @@ func TestJSON(t *testing.T) {
 		t.Errorf("null = %v, %v", back.Phone, err)
 	}
 
-	for _, bad := range []string{`{"phone":"012345678"}`, `{"phone":"+12345678901234"}`, `{"phone":3212345678}`} {
+	for _, bad := range []string{`{"phone":"012345678"}`, `{"phone":"+999 12 34 56"}`, `{"phone":3212345678}`} {
 		if err := json.Unmarshal([]byte(bad), &back); err == nil {
 			t.Errorf("Unmarshal(%s) passed", bad)
 		}
@@ -380,7 +380,7 @@ func TestScanAndValue(t *testing.T) {
 		t.Errorf("zero Value() = %v, %v", value, err)
 	}
 
-	for _, src := range []any{"012 34 56 78", "+12345678901234", 42} {
+	for _, src := range []any{"012 34 56 78", "+999 12 34 56", 42} {
 		if err := n.Scan(src); err == nil {
 			t.Errorf("Scan(%v) passed", src)
 		}

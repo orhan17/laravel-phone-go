@@ -33,6 +33,8 @@ The package gives the rule its [default countries and message](#configuration) a
 Add `phone.Rule` to a field's rules. Each method returns a changed copy, so a rule may be kept in a variable and shared:
 
 ```go
+var phoneRule = phone.Rule{}.Mobile()
+
 type UpdateProfile struct {
 	Phone        string `json:"phone"`
 	PhoneCountry string `json:"phone_country"`
@@ -41,7 +43,7 @@ type UpdateProfile struct {
 func (f *UpdateProfile) Rules() validation.Rules {
 	return validation.For(f,
 		rule.Field(&f.PhoneCountry, rule.Size(2)),
-		rule.Field(&f.Phone, rule.Required, phone.Rule{}.Mobile()),
+		rule.Field(&f.Phone, rule.Required, phoneRule),
 	)
 }
 ```
@@ -50,7 +52,7 @@ func (f *UpdateProfile) Rules() validation.Rules {
 
 - The field named like the phone field with `_country` appended, such as `phone_country` above, is the user's country.
 - `CountryField` names another field: a pointer such as `&f.Country`, or its name such as `"address.country"`. Names are relative to the struct whose `Rules` method holds the rule.
-- `Country("BE", "NL")` lists the countries the number must belong to. Without it, the rule uses the [default countries](#configuration).
+- `Country("BE", "NL")` lists the countries the number must belong to. The country field then only chooses among them: a request that sends `phone_country=US` can't add the United States. Without `Country`, the rule uses the [default countries](#configuration), and the country field adds the user's country to them, as in Laravel.
 
 Countries are ISO 3166-1 alpha-2 codes in any case. Once a rule has countries, a number in international format must belong to one of them too. To also accept any valid international number, add `International()`:
 
@@ -67,7 +69,7 @@ phone.Rule{}.NotType(phone.PremiumRate)
 
 In countries where mobile and fixed line numbers look the same, such as the United States, a number is of type `phone.FixedLineOrMobile`, which passes `Mobile` and `FixedLine` too.
 
-`Lenient()` checks only the length of numbers, not the patterns of each country's numbers.
+`Lenient()` checks only the length of numbers, not the patterns of each country's numbers. With several countries, a lenient number takes the first country it is valid in, and only then the first whose length fits.
 
 The error reads "The phone field must be a valid number." Replace it for one rule with `Message`, which may use `:attribute`:
 
@@ -77,7 +79,7 @@ phone.Rule{}.Message("Please enter a valid :attribute.")
 
 Like the built-in rules, the rule skips a missing or empty field, so add `rule.Required` when the number must be there.
 
-Keep the form's field a `string`, and parse it in your handler with the same country:
+Keep the form's field a `string`, and parse it in your handler with the rule's `Parse`, which uses the rule's countries, the default countries and its leniency, as validation did:
 
 ```go
 func Update(r *web.Request) *web.Response {
@@ -85,7 +87,7 @@ func Update(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	number, err := phone.Parse(form.Phone, form.PhoneCountry)
+	number, err := phoneRule.Parse(r, form.Phone, form.PhoneCountry)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -115,7 +117,7 @@ number.String()        // +3212345678
 number.Raw()           // 012/34.56.78
 ```
 
-`Parse` returns an error wrapping `phone.ErrUnparsable` when it can't read the number, such as a national number without its country. It still returns numbers that don't exist, such as one that is too short, so check those with `IsValid`. `phone.ParseLenient` finds the country by the number's length alone, and its numbers' `IsValid` checks only the length.
+`Parse` returns an error wrapping `phone.ErrUnparsable` when it can't read the number, such as a national number that isn't valid in any of the countries. A number in international format comes back even when it doesn't exist, such as one that is too short, so check those with `IsValid`. An extension such as `ext. 123` shows in `International` and `National`, but E.164, and so the database, JSON and `Equals`, leave it out. `phone.ParseLenient` finds the country by the number's length alone, and its numbers' `IsValid` checks only the length.
 
 Format a number the way it is dialed from a country, or from a mobile phone in a country:
 
@@ -157,7 +159,7 @@ number.EqualsString("012 34 56 78", "BE") // true
 
 ### Models
 
-A `phone.Number` field stores the number in E.164 in a text column, and reads it back. The zero `Number` writes `NULL`, and a pointer field reads `NULL` as `nil`:
+A `phone.Number` field stores the number in E.164 in a text column, and reads back any number in international format, even one with no country, such as `+1 555 555 5555`, which `Lenient` passes. The zero `Number` writes `NULL`, and a pointer field reads `NULL` as `nil`:
 
 ```go
 type User struct {
@@ -233,6 +235,7 @@ An unknown default country stops the application from starting.
 ## Differences from the Laravel package
 
 - **Typed rules:** Laravel Go rules are values, not strings, so there is no `phone:BE,mobile` syntax and no `Rule::phone()` macro. Write `phone.Rule{}.Country("BE").Mobile()`. `CountryField` also takes a pointer to the field.
+- **The country field:** with `Country(...)`, the field's country must be one of the rule's countries, where Laravel adds it to them, so a request can't widen the list.
 - **Default countries:** `Phone::setDefaultCountry` sets a global. Here they are per application, from `PHONE_DEFAULT_COUNTRIES` or `Config.DefaultCountries`.
 - **Messages:** Laravel Go has no translation files, so there is no `validation.phone` key. Set `Config.Message` for every rule, or `Rule.Message` for one.
 - **Parsing up front:** the PHP `PhoneNumber` takes any text and throws when you format it. `phone.Parse` returns the error instead, so formatting never fails and `String` has no fallback to the raw text. Lenient mode is chosen with `phone.ParseLenient` rather than `->lenient()`.

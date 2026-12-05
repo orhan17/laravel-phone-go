@@ -110,6 +110,12 @@ func formatForView(number any, args ...string) (string, error) {
 		if value != nil {
 			parsed = *value
 		}
+	case *RawNumber:
+		if value == nil {
+			return "", nil
+		}
+
+		return formatForView(*value, args...)
 	case RawNumber:
 		var err error
 		if parsed, err = value.Parse(countries...); err != nil {

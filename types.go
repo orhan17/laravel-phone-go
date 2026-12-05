@@ -7,7 +7,9 @@ import (
 	"github.com/nyaruka/phonenumbers/v2"
 )
 
-// Type is a kind of phone number, such as [Mobile] or [FixedLine].
+// Type is a kind of phone number, such as [Mobile] or [FixedLine]. The
+// values are libphonenumber's, so the zero Type is [FixedLine], not
+// [Unknown]: set a Type field explicitly.
 type Type int
 
 // The types of phone numbers that libphonenumber tells apart.
@@ -51,7 +53,8 @@ func (t Type) String() string {
 }
 
 // ParseType returns the type with the name, in any case, such as "mobile" or
-// "FIXED_LINE".
+// "FIXED_LINE". For a name it doesn't know it returns [Unknown] and an
+// error.
 func ParseType(name string) (Type, error) {
 	for t, typeName := range typeNames {
 		if strings.EqualFold(typeName, name) {
@@ -59,7 +62,7 @@ func ParseType(name string) (Type, error) {
 		}
 	}
 
-	return 0, fmt.Errorf("phone: %q isn't a type of phone number", name)
+	return Unknown, fmt.Errorf("phone: %q isn't a type of phone number", name)
 }
 
 // Format is a way to write a phone number, such as [E164] or [National].
@@ -94,7 +97,8 @@ func (f Format) String() string {
 }
 
 // ParseFormat returns the format with the name, in any case, such as
-// "national" or "E164".
+// "national" or "E164". For a name it doesn't know it returns an error with
+// [E164], the zero Format, so check the error.
 func ParseFormat(name string) (Format, error) {
 	for f, formatName := range formatNames {
 		if strings.EqualFold(formatName, name) {

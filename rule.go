@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 
 	"go.laravel.com/validation"
 )
@@ -126,20 +127,39 @@ func (r Rule) Validate(ctx context.Context, field validation.Field) error {
 		return errors.New("phone: a Rule with CountryField(&field) must be used inside validation.For")
 	}
 
-	cfg := settings(ctx)
-	countries := r.countries
-	if len(countries) == 0 {
-		countries = cfg.DefaultCountries
-	}
-	if country := field.Other(cmp.Or(r.countryField, field.Name()+"_country")).String(); country != "" {
-		countries = slices.Concat([]string{country}, countries)
-	}
-
+	countries := r.countriesFor(ctx, field.Other(cmp.Or(r.countryField, field.Name()+"_country")).String())
 	if r.passes(field.String(), countries) {
 		return nil
 	}
 
-	return &validation.Failure{Rule: "phone", Message: cmp.Or(r.message, cfg.Message, DefaultMessage)}
+	return &validation.Failure{Rule: "phone", Message: cmp.Or(r.message, settings(ctx).Message, DefaultMessage)}
+}
+
+// Parse parses a number the rule passed, with the same countries and
+// leniency: country is the value of the rule's country field, or "". Use it
+// in the handler after validation, so a number the rule passed through the
+// default countries or Lenient parses the same way:
+//
+//	number, err := phoneRule.Parse(r, form.Phone, form.PhoneCountry)
+func (r Rule) Parse(ctx context.Context, number, country string) (Number, error) {
+	return parse(number, r.countriesFor(ctx, country), r.lenient)
+}
+
+// countriesFor returns the countries a number is checked against: the
+// country field's value first, then the rule's countries or the default
+// ones. With countries of its own, the rule takes the field's value only
+// when it is one of them, so a request can't add a country.
+func (r Rule) countriesFor(ctx context.Context, country string) []string {
+	countries := r.countries
+	if len(countries) == 0 {
+		countries = settings(ctx).DefaultCountries
+	}
+	ours := len(r.countries) == 0 || slices.ContainsFunc(r.countries, func(c string) bool { return strings.EqualFold(c, country) })
+	if country != "" && ours {
+		countries = slices.Concat([]string{country}, countries)
+	}
+
+	return countries
 }
 
 func (r Rule) passes(value string, countries []string) bool {

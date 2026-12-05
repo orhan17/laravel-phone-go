@@ -40,8 +40,13 @@ type Number struct {
 // skips those libphonenumber doesn't know.
 //
 // Parse returns an error wrapping [ErrUnparsable] when it can't read the
-// number, but it returns a number that doesn't exist, such as one that is
-// too short for its country: check that with [Number.IsValid].
+// number, such as a national number that isn't valid in any of countries.
+// A number in international format comes back even when it doesn't exist,
+// such as one that is too short for its country: check that with
+// [Number.IsValid].
+//
+// An extension, such as "ext. 123", is kept in [Number.International] and
+// [Number.National], but E.164, and so the database and JSON, leave it out.
 func Parse(number string, countries ...string) (Number, error) {
 	return parse(number, countries, false)
 }
@@ -70,21 +75,23 @@ func detectCountry(raw string, countries []string, lenient bool) string {
 		return phonenumbers.GetRegionCodeForNumber(parsed)
 	}
 
-	// Parse refuses the countries libphonenumber doesn't know.
+	// Parse refuses the countries libphonenumber doesn't know. A lenient
+	// number takes the first country it is valid in too, and only then the
+	// first whose length fits.
 	for _, country := range countries {
 		country = strings.ToUpper(country)
 		parsed, err := phonenumbers.Parse(raw, country)
-		if err != nil {
-			continue
+		if err == nil && phonenumbers.IsValidNumberForRegion(parsed, country) {
+			return phonenumbers.GetRegionCodeForNumber(parsed)
 		}
-		if lenient {
-			if phonenumbers.IsPossibleNumber(parsed) {
+	}
+	if lenient {
+		for _, country := range countries {
+			country = strings.ToUpper(country)
+			parsed, err := phonenumbers.Parse(raw, country)
+			if err == nil && phonenumbers.IsPossibleNumber(parsed) {
 				return country
 			}
-			continue
-		}
-		if phonenumbers.IsValidNumberForRegion(parsed, country) {
-			return phonenumbers.GetRegionCodeForNumber(parsed)
 		}
 	}
 
@@ -309,8 +316,10 @@ func (n *Number) parseStored(text string) error {
 		*n = Number{}
 		return nil
 	}
+	// Any number in international format reads back, even one with no
+	// country, such as +1 555 555 5555, which ParseLenient accepts.
 	parsed, err := Parse(text)
-	if err != nil || parsed.Country() == "" {
+	if err != nil {
 		return fmt.Errorf("%w: a stored number must be in international format", ErrUnparsable)
 	}
 	*n = parsed
