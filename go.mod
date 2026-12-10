@@ -4,7 +4,7 @@ go 1.27
 
 require (
 	github.com/nyaruka/phonenumbers/v2 v2.1.0
-	go.laravel.com v0.1.1
+	go.laravel.com v0.3.0
 	google.golang.org/protobuf v1.36.12
 )
 
